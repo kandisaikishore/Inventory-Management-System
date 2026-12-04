@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -26,12 +26,20 @@ jobs:
       - name: Java tests
         shell: bash
         run: |
-          set -e
-          if [ -f pom.xml ]; then mvn --batch-mode test
-          elif [ -x ./gradlew ]; then ./gradlew test
+          set -euo pipefail
+          mapfile -d '' pom_files < <(find . -type f -name pom.xml -not -path './.git/*' -not -path '*/target/*' -print0)
+          if (("${#pom_files[@]}" > 0)); then
+            for pom in "${pom_files[@]}"; do
+              echo "Running Maven tests for $pom"
+              mvn --batch-mode --no-transfer-progress -f "$pom" test
+            done
+          elif [ -x ./gradlew ]; then
+            ./gradlew test
           elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
             echo "Gradle build found but wrapper is missing; skipping to avoid an unpinned build."
-          else echo "No root Java build manifest found."; fi
+          else
+            echo "No Maven or Gradle build manifest found."
+          fi
       - name: Python tests
         shell: bash
         run: |
